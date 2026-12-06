@@ -158,3 +158,20 @@ Baseline: average logins on the same weekday in the 4 weeks before and after eac
 | Thanksgiving | 2022-11-24 (Thu) | 8,453 (4) | 180 | 2.13% | 0 | 180 | 2.13% | 139 | 124 |
 
 ![Holiday logins vs. baseline](charts/holiday_logins_vs_baseline.png)
+
+## Travel distance between consecutive U.S. logins
+
+Each U.S. login is compared with the same user's previous U.S. login (ordered by date/time). Distance uses the haversine formula (Earth radius 3,958.8 miles); implied speed = miles ÷ hours between the two logins.
+
+**Rule:** flag a pair if the implied speed is over **65 mph** (faster than anyone can realistically drive, so the trip would require a flight) and the distance is over **100 miles** (smaller moves can be IP-geolocation noise).
+
+- Consecutive U.S. login pairs checked: **1,281,988**
+- Pairs with no change in location: **1,240,783** (96.79%)
+- Pairs flagged: **46**
+- Flagged pairs on the same day: **0**
+- Users flagged: **1** (`MPiddlesden66`: 46)
+- Flagged pairs faster than 500 mph (impossible even by jet): **0**
+- Flagged implied speeds range from 74.23 to 219.44 mph; the fastest unflagged pair over 100 miles is 60.62 mph
+- Full list: [`distance_flags.csv`](distance_flags.csv)
+
+![Distance vs. time between consecutive U.S. logins](charts/distance_vs_time.png)
