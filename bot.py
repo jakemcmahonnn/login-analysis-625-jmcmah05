@@ -241,6 +241,20 @@ def non_employee_logins(logins, employees):
     return unmatched, failures_by_country
 
 
+# ---- Missing log entries ------------------------------------------------------
+def missing_log_entries(logins):
+    """Every LogEntry number absent between the lowest and highest LogEntry.
+
+    LogEntry should increase by exactly 1 per attempt, so any skipped number
+    is a missing record. Also returns how many separate gaps they fall in.
+    """
+    ids = logins["LogEntry"].astype(int).sort_values()
+    present = set(ids)
+    missing = [n for n in range(ids.iloc[0], ids.iloc[-1] + 1) if n not in present]
+    gaps = int((ids.diff() > 1).sum())
+    return pd.DataFrame({"LogEntry": missing}), gaps
+
+
 def fmt_date(d):
     return d.strftime("%Y-%m-%d")
 
@@ -286,6 +300,10 @@ def main():
     unmatched, unmatched_fail_by_country = non_employee_logins(logins, employees)
     unmatched_success = int((unmatched["LoginSuccess"] == "Success").sum())
     unmatched_failure = int((unmatched["LoginSuccess"] == "Failure").sum())
+
+    missing, gap_count = missing_log_entries(logins)
+    missing_path = ROOT / "missing_log_entries.csv"
+    missing.to_csv(missing_path, index=False)
 
     top15_chart = chart_failure_rate_top15(fail_rates)
     volume_chart = chart_failure_rate_vs_volume(fail_rates)
@@ -382,6 +400,15 @@ def main():
         "| Country | Failed logins |",
         "|---|---:|",
         *[f"| {r.Country} | {r.FailedLogins:,} |" for r in unmatched_fail_by_country.itertuples()],
+        "",
+        "## Missing log entries",
+        "",
+        "LogEntry should increase by exactly 1 for every attempt, with no gaps.",
+        "",
+        f"- Missing LogEntry numbers: **{len(missing):,}**",
+        f"- Separate gaps they fall in: **{gap_count:,}**",
+        f"- Range checked: {logins['LogEntry'].astype(int).min():,} to {logins['LogEntry'].astype(int).max():,}",
+        f"- Full list, sorted ascending: [`{missing_path.name}`]({missing_path.name})",
     ]
     write_facts(lines)
     print(f"Wrote {FACTS_PATH.name} and {chart}")

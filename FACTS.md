@@ -136,3 +136,12 @@ Employees with a blank EndDate and at least one successful login whose last succ
 | Denmark | 1 |
 | Philippines | 1 |
 | Vietnam | 1 |
+
+## Missing log entries
+
+LogEntry should increase by exactly 1 for every attempt, with no gaps.
+
+- Missing LogEntry numbers: **439**
+- Separate gaps they fall in: **418**
+- Range checked: 5,042,020 to 6,334,638
+- Full list, sorted ascending: [`missing_log_entries.csv`](missing_log_entries.csv)
