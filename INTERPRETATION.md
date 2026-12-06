@@ -39,8 +39,28 @@ Your baseline/expectation and what the bot found:
 - I expected there to be minimal logins on these days since they are federally recognized and companies will be closed for the day. Individuals may log in if required to stay on top of work, even if its just briefly in the morning before any activities begin. The bot found that Memorial Day, Labor Day and Thanksgiving matched my expectation. Each had about 2% of a normal day's logins, all from the US. However, logins were spread across the day rather than only in the morning. As for July 4, 8,444 of its 8,533 attempts came from North Korea between 4 and 7 am, all against EJeanneau51, aall failed. Without it, July 4 had 89 logins, about 1% of normal and in line with the other holidays.
 
 The agent's take:
-- Agent's answer: [paste it]
-- Do you agree? [yes/no, and why or why not]
+- Agent's answer: Independence Day (2022-07-04) is the outlier.
+
+    Raw count: It has 8,533 logins, which is 103.83% of baseline. The other three holidays sit at about 2% of baseline.
+    Where the volume came from: 8,444 of the 8,533 attempts are non-US, and the other three holidays have none. With those removed, US-only activity is 89 logins, or 1.08% of baseline, which matches the other holidays. So the employee pattern looks normal and the excess is foreign traffic.
+    Distinct users: 73 users account for all 8,533 attempts. That means the non-US attempts are concentrated on a small set of usernames, or on usernames that don't exist.
+    Successes: Only 75 logins succeeded out of 8,533 attempts. That is consistent with most of the non-US attempts failing, but the file doesn't split successes by US and non-US.
+    
+    What I'd investigate, in order:
+    
+    Failure and success split for the non-US attempts. A high failure rate across many attempts points to brute force or password spraying. Any non-US success is the priority finding.
+    Usernames targeted. Check whether they are employees, terminated employees (compare to EndDate), or names not in employee_data.csv at all. Look for one username hit repeatedly versus many usernames hit once or twice.
+    Source concentration. Count distinct IPs, countries and states, and check for a few IPs generating most of the volume.
+    Timing. Look at the hourly distribution and the interval between attempts. Even spacing suggests a script, while a normal business-hours curve suggests something else.
+    Follow-on activity. For any non-US success, check what that account did afterward, and whether it logged in from the US that day or later.
+    LogEntry continuity on July 4. This ties back to the earlier gap analysis. Check whether the missing records or DSketch54 overlap with this day.
+    
+    Caveats on the comparison:
+    
+    The baselines aren't equally strong. Thanksgiving uses only 4 baseline days against 8 for the others, and baseline averages (about 8,000 to 8,450) include any non-US noise that was present on normal days.
+    Non-US attempts are 0 on three holidays, but I don't know whether they appear on normal days. If they don't, the July 4 spike is anomalous on its own, not just on the holiday. Comparing non-US attempts across all days would confirm this.
+    A small chance remains that this is a data or timestamp artifact, such as a time-zone or ingestion issue. The country and IP spread would help rule that out.
+- Do you agree? I agree. Across all of the holidays, the number of logins and their percentage compared to baseline are nearly identical, except for Independence Day, which is the outlier. I also agree with the suggested follow-up investigations, as it would help pinpoint the non-US attempts cause and inform fixes to prevent similar attacks in the future.
 
 ## Part 6 — Travel distance
 
