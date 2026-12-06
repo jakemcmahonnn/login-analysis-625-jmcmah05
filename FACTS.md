@@ -145,3 +145,16 @@ LogEntry should increase by exactly 1 for every attempt, with no gaps.
 - Separate gaps they fall in: **418**
 - Range checked: 5,042,020 to 6,334,638
 - Full list, sorted ascending: [`missing_log_entries.csv`](missing_log_entries.csv)
+
+## Holidays
+
+Baseline: average logins on the same weekday in the 4 weeks before and after each holiday, skipping other holidays and dates outside the log (so Thanksgiving uses only the 4 weeks before). Full results: [`holiday_summary.csv`](holiday_summary.csv).
+
+| Holiday | Date | Baseline avg (days) | Actual logins | % of baseline | Non-US attempts | US-only logins | US-only % of baseline | Successful | Users |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Memorial Day | 2022-05-30 (Mon) | 8,222 (8) | 164 | 1.99% | 0 | 164 | 1.99% | 134 | 114 |
+| Independence Day | 2022-07-04 (Mon) | 8,218 (8) | 8,533 | 103.83% | 8,444 | 89 | 1.08% | 75 | 73 |
+| Labor Day | 2022-09-05 (Mon) | 7,943 (8) | 169 | 2.13% | 0 | 169 | 2.13% | 139 | 119 |
+| Thanksgiving | 2022-11-24 (Thu) | 8,453 (4) | 180 | 2.13% | 0 | 180 | 2.13% | 139 | 124 |
+
+![Holiday logins vs. baseline](charts/holiday_logins_vs_baseline.png)

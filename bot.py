@@ -255,6 +255,86 @@ def missing_log_entries(logins):
     return pd.DataFrame({"LogEntry": missing}), gaps
 
 
+# ---- Holidays -----------------------------------------------------------------
+HOLIDAYS = {
+    "Memorial Day": pd.Timestamp("2022-05-30"),
+    "Independence Day": pd.Timestamp("2022-07-04"),
+    "Labor Day": pd.Timestamp("2022-09-05"),
+    "Thanksgiving": pd.Timestamp("2022-11-24"),
+}
+BASELINE_WEEKS = 4  # same weekday, this many weeks before and after
+
+
+def holiday_summary(logins):
+    """Logins on each company holiday vs. a baseline.
+
+    Baseline = average logins on the same weekday in the 4 weeks before and
+    after the holiday, skipping other holidays and dates outside the log.
+    """
+    daily = logins.groupby("Date").size()
+    first_day, last_day = logins["Date"].min(), logins["Date"].max()
+    holiday_dates = set(HOLIDAYS.values())
+    rows = []
+    for name, day in HOLIDAYS.items():
+        offsets = [k for k in range(-BASELINE_WEEKS, BASELINE_WEEKS + 1) if k != 0]
+        comp = [day + pd.Timedelta(weeks=k) for k in offsets]
+        comp = [d for d in comp if first_day <= d <= last_day and d not in holiday_dates]
+        baseline = daily.reindex(comp, fill_value=0)
+        that_day = logins[logins["Date"] == day]
+        non_us = int((that_day["Country"] != "United States").sum())
+        rows.append({
+            "Holiday": name,
+            "Date": fmt_date(day),
+            "Weekday": day.day_name(),
+            "BaselineDays": len(comp),
+            "BaselineDates": " ".join(fmt_date(d) for d in comp),
+            "BaselineAvgLogins": round(baseline.mean(), 2),
+            "ActualLogins": len(that_day),
+            "PctOfBaseline": round(len(that_day) / baseline.mean() * 100, 2),
+            "SuccessfulLogins": int((that_day["LoginSuccess"] == "Success").sum()),
+            "DistinctUsers": that_day["UserName"].nunique(),
+            "NonUSAttempts": non_us,
+            "ActualLoginsUSOnly": len(that_day) - non_us,
+            "PctOfBaselineUSOnly": round((len(that_day) - non_us) / baseline.mean() * 100, 2),
+        })
+    return pd.DataFrame(rows)
+
+
+def chart_holidays_vs_baseline(summary):
+    """Grouped bars per holiday: baseline vs. actual (actual split US / non-US)."""
+    CHART_DIR.mkdir(exist_ok=True)
+    path = CHART_DIR / "holiday_logins_vs_baseline.png"
+    x = range(len(summary))
+    w = 0.38
+
+    fig, ax = plt.subplots(figsize=(9, 5))
+    base = ax.bar([i - w / 2 for i in x], summary["BaselineAvgLogins"], w,
+                  color="#b0b0b0", label="Baseline: avg. same weekday, ±4 weeks")
+    us = ax.bar([i + w / 2 for i in x], summary["ActualLoginsUSOnly"], w,
+                color=EMPLOYEE_COLOR, label="Actual: from the US")
+    ax.bar([i + w / 2 for i in x], summary["NonUSAttempts"], w, bottom=summary["ActualLoginsUSOnly"],
+           color=NON_EMPLOYEE_COLOR, label="Actual: from outside the US")
+    for i, r in enumerate(summary.itertuples()):
+        ax.text(i - w / 2, r.BaselineAvgLogins + 120, f"{r.BaselineAvgLogins:,.0f}",
+                ha="center", fontsize=8.5, color=TEXT_COLOR)
+        label = f"{r.ActualLogins:,}"
+        if r.NonUSAttempts:
+            label += f"\n({r.NonUSAttempts:,} non-US,\n{r.ActualLoginsUSOnly:,} US)"
+        ax.text(i + w / 2, r.ActualLogins + 120, label, ha="center", fontsize=8.5, color=TEXT_COLOR)
+    ax.set_xticks(list(x))
+    ax.set_xticklabels([f"{r.Holiday}\n{r.Date} ({r.Weekday[:3]})" for r in summary.itertuples()])
+    ax.set_ylabel("Login attempts", color=MUTED_COLOR)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.set_ylim(0, max(summary["BaselineAvgLogins"].max(), summary["ActualLogins"].max()) * 1.3)
+    ax.set_title("Holiday logins vs. a normal day", loc="left", fontsize=12)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(frameon=False, fontsize=9, loc="upper right")
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path.relative_to(ROOT).as_posix()
+
+
 def fmt_date(d):
     return d.strftime("%Y-%m-%d")
 
@@ -304,6 +384,11 @@ def main():
     missing, gap_count = missing_log_entries(logins)
     missing_path = ROOT / "missing_log_entries.csv"
     missing.to_csv(missing_path, index=False)
+
+    holidays = holiday_summary(logins)
+    holidays_path = ROOT / "holiday_summary.csv"
+    holidays.to_csv(holidays_path, index=False)
+    holidays_chart = chart_holidays_vs_baseline(holidays)
 
     top15_chart = chart_failure_rate_top15(fail_rates)
     volume_chart = chart_failure_rate_vs_volume(fail_rates)
@@ -409,6 +494,25 @@ def main():
         f"- Separate gaps they fall in: **{gap_count:,}**",
         f"- Range checked: {logins['LogEntry'].astype(int).min():,} to {logins['LogEntry'].astype(int).max():,}",
         f"- Full list, sorted ascending: [`{missing_path.name}`]({missing_path.name})",
+        "",
+        "## Holidays",
+        "",
+        f"Baseline: average logins on the same weekday in the {BASELINE_WEEKS} weeks before and after "
+        "each holiday, skipping other holidays and dates outside the log "
+        "(so Thanksgiving uses only the 4 weeks before). "
+        f"Full results: [`{holidays_path.name}`]({holidays_path.name}).",
+        "",
+        "| Holiday | Date | Baseline avg (days) | Actual logins | % of baseline "
+        "| Non-US attempts | US-only logins | US-only % of baseline | Successful | Users |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        *[
+            f"| {r.Holiday} | {r.Date} ({r.Weekday[:3]}) | {r.BaselineAvgLogins:,.0f} ({r.BaselineDays}) "
+            f"| {r.ActualLogins:,} | {r.PctOfBaseline:.2f}% | {r.NonUSAttempts:,} | {r.ActualLoginsUSOnly:,} "
+            f"| {r.PctOfBaselineUSOnly:.2f}% | {r.SuccessfulLogins:,} | {r.DistinctUsers:,} |"
+            for r in holidays.itertuples()
+        ],
+        "",
+        f"![Holiday logins vs. baseline]({holidays_chart})",
     ]
     write_facts(lines)
     print(f"Wrote {FACTS_PATH.name} and {chart}")
