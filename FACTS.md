@@ -55,3 +55,7 @@ Failure rate = failed ÷ total attempts, for all 472 usernames in the log (emplo
 | 13 | ZGirodias96 | Yes | 2,090 | 816 | 39.04% |
 | 14 | LMaylor89 | Yes | 1,356 | 510 | 37.61% |
 | 15 | MForrestor62 | Yes | 1,161 | 427 | 36.78% |
+
+![Highest failure rates by username (top 15)](charts/username_failure_rates_top15.png)
+
+![Failure rate vs. login volume for every username](charts/username_failure_rate_vs_volume.png)
