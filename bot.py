@@ -194,6 +194,57 @@ def chart_failure_rate_vs_volume(rates):
     return path.relative_to(ROOT).as_posix()
 
 
+# ---- Post-termination logins ------------------------------------------------
+def post_termination_logins(logins, employees):
+    """Every login dated at least 1 day after the employee's EndDate.
+
+    Employees with a null EndDate (still employed) never match: comparing a
+    date to null is False, so they are excluded rather than treated as 0.
+    """
+    joined = logins.merge(employees, on="UserName", how="inner")
+    after = joined[(joined["Date"] - joined["EndDate"]).dt.days >= 1].copy()
+    after["EmployeeName"] = after["FirstName"] + " " + after["LastName"]
+    after["LoginDate"] = after["Date"]
+    after["LogEntryNum"] = after["LogEntry"].astype(int)
+    after = after.sort_values("LogEntryNum")
+    return after[["LogEntry", "UserName", "EmployeeName", "EndDate", "LoginDate", "LoginSuccess"]]
+
+
+# ---- Inactive accounts --------------------------------------------------------
+INACTIVE_AS_OF = pd.Timestamp("2022-12-01")
+INACTIVE_DAYS = 30
+
+
+def inactive_employees(logins, employees):
+    """Not-terminated employees (null EndDate) whose last successful login
+    was 30+ days before Dec 1, 2022. Only employees with a login are considered.
+    """
+    current = employees.loc[employees["EndDate"].isna(), "UserName"]
+    ok = logins[logins["UserName"].isin(current) & (logins["LoginSuccess"] == "Success")]
+    last = ok.groupby("UserName")["Date"].max().rename("LastLoginDate").reset_index()
+    last["TimeToLogin"] = (INACTIVE_AS_OF - last["LastLoginDate"]).dt.days
+    last = last[last["TimeToLogin"] >= INACTIVE_DAYS]
+    return last.sort_values(["TimeToLogin", "UserName"], ascending=[False, True])
+
+
+# ---- Non-employee logins ------------------------------------------------------
+def non_employee_logins(logins, employees):
+    """Attempts whose UserName matches no employee: totals and failures by country."""
+    unmatched = logins[~logins["UserName"].isin(employees["UserName"])]
+    failures_by_country = (
+        unmatched.loc[unmatched["LoginSuccess"] == "Failure", "Country"]
+        .value_counts()
+        .rename_axis("Country")
+        .reset_index(name="FailedLogins")
+        .sort_values(["FailedLogins", "Country"], ascending=[False, True])
+    )
+    return unmatched, failures_by_country
+
+
+def fmt_date(d):
+    return d.strftime("%Y-%m-%d")
+
+
 # ---- Output -----------------------------------------------------------------
 def write_facts(lines):
     FACTS_PATH.write_text("\n".join(lines) + "\n")
@@ -216,6 +267,26 @@ def main():
     fail_rates_path = ROOT / "username_failure_rates.csv"
     fail_rates.to_csv(fail_rates_path, index=False)
     top15 = fail_rates.head(15)
+    post_term = post_termination_logins(logins, employees)
+    post_term_path = ROOT / "post_termination_logins.csv"
+    post_term_out = post_term.drop(columns="UserName").copy()
+    for col in ["EndDate", "LoginDate"]:
+        post_term_out[col] = post_term_out[col].dt.strftime("%Y-%m-%d")
+    post_term_out.to_csv(post_term_path, index=False)
+    post_term_by_emp = (
+        post_term.assign(Succeeded=post_term["LoginSuccess"] == "Success")
+        .groupby(["UserName", "EmployeeName", "EndDate"])
+        .agg(Logins=("LogEntry", "size"), Successful=("Succeeded", "sum"),
+             First=("LoginDate", "min"), Last=("LoginDate", "max"))
+        .reset_index()
+        .sort_values(["Logins", "UserName"], ascending=[False, True])
+    )
+
+    inactive = inactive_employees(logins, employees)
+    unmatched, unmatched_fail_by_country = non_employee_logins(logins, employees)
+    unmatched_success = int((unmatched["LoginSuccess"] == "Success").sum())
+    unmatched_failure = int((unmatched["LoginSuccess"] == "Failure").sum())
+
     top15_chart = chart_failure_rate_top15(fail_rates)
     volume_chart = chart_failure_rate_vs_volume(fail_rates)
 
@@ -270,6 +341,47 @@ def main():
         f"![Highest failure rates by username (top 15)]({top15_chart})",
         "",
         f"![Failure rate vs. login volume for every username]({volume_chart})",
+        "",
+        "## Post-termination logins",
+        "",
+        "Logins dated at least 1 day after the employee's EndDate "
+        "(employees with a blank EndDate are still employed and never match).",
+        "",
+        f"- Logins after termination: **{len(post_term):,}**",
+        f"- Successful: **{(post_term['LoginSuccess'] == 'Success').sum():,}**; "
+        f"failed: **{(post_term['LoginSuccess'] == 'Failure').sum():,}**",
+        f"- Employees involved: **{post_term['UserName'].nunique():,}**",
+        f"- Full list (LogEntry, EmployeeName, EndDate, LoginDate, LoginSuccess; sorted by LogEntry): "
+        f"[`{post_term_path.name}`]({post_term_path.name})",
+        "",
+        "| UserName | EmployeeName | EndDate | Logins after EndDate | Successful | First | Last |",
+        "|---|---|---|---:|---:|---|---|",
+        *[
+            f"| {r.UserName} | {r.EmployeeName} | {fmt_date(r.EndDate)} | {r.Logins:,} | {r.Successful:,} "
+            f"| {fmt_date(r.First)} | {fmt_date(r.Last)} |"
+            for r in post_term_by_emp.itertuples()
+        ],
+        "",
+        f"## Inactive accounts ({INACTIVE_DAYS}+ days, not terminated)",
+        "",
+        f"Employees with a blank EndDate and at least one successful login whose last successful "
+        f"login was {INACTIVE_DAYS} or more days before {fmt_date(INACTIVE_AS_OF)}: "
+        f"**{len(inactive):,}**.",
+        "",
+        "| UserName | LastLoginDate | TimeToLogin (days) |",
+        "|---|---|---:|",
+        *[f"| {r.UserName} | {fmt_date(r.LastLoginDate)} | {r.TimeToLogin:,} |" for r in inactive.itertuples()],
+        "",
+        "## Non-employee logins",
+        "",
+        f"- Attempts whose UserName matches no employee: **{len(unmatched):,}** "
+        f"(usernames: {', '.join(f'`{u}`' for u in sorted(unmatched['UserName'].unique()))})",
+        f"- Successful: **{unmatched_success:,}**; failed: **{unmatched_failure:,}**",
+        f"- Countries the failures came from: **{len(unmatched_fail_by_country):,}**",
+        "",
+        "| Country | Failed logins |",
+        "|---|---:|",
+        *[f"| {r.Country} | {r.FailedLogins:,} |" for r in unmatched_fail_by_country.itertuples()],
     ]
     write_facts(lines)
     print(f"Wrote {FACTS_PATH.name} and {chart}")

@@ -59,3 +59,80 @@ Failure rate = failed ÷ total attempts, for all 472 usernames in the log (emplo
 ![Highest failure rates by username (top 15)](charts/username_failure_rates_top15.png)
 
 ![Failure rate vs. login volume for every username](charts/username_failure_rate_vs_volume.png)
+
+## Post-termination logins
+
+Logins dated at least 1 day after the employee's EndDate (employees with a blank EndDate are still employed and never match).
+
+- Logins after termination: **4,595**
+- Successful: **3,413**; failed: **1,182**
+- Employees involved: **5**
+- Full list (LogEntry, EmployeeName, EndDate, LoginDate, LoginSuccess; sorted by LogEntry): [`post_termination_logins.csv`](post_termination_logins.csv)
+
+| UserName | EmployeeName | EndDate | Logins after EndDate | Successful | First | Last |
+|---|---|---|---:|---:|---|---|
+| KMathwen54 | Kameko Mathwen | 2013-09-14 | 3,255 | 2,289 | 2022-05-02 | 2022-11-30 |
+| BAldington1 | Bancroft Aldington | 2022-10-04 | 458 | 379 | 2022-10-05 | 2022-11-29 |
+| DOlech99 | Dennie Olech | 2022-09-28 | 440 | 409 | 2022-09-29 | 2022-11-30 |
+| HMacMenamin51 | Hugues MacMenamin | 2022-11-18 | 319 | 239 | 2022-11-21 | 2022-11-30 |
+| RGiannoni72 | Richard Giannoni | 2022-11-22 | 123 | 97 | 2022-11-23 | 2022-11-30 |
+
+## Inactive accounts (30+ days, not terminated)
+
+Employees with a blank EndDate and at least one successful login whose last successful login was 30 or more days before 2022-12-01: **2**.
+
+| UserName | LastLoginDate | TimeToLogin (days) |
+|---|---|---:|
+| AFilon70 | 2022-08-16 | 107 |
+| EJeanneau51 | 2022-10-17 | 45 |
+
+## Non-employee logins
+
+- Attempts whose UserName matches no employee: **1,277** (usernames: `Admin`)
+- Successful: **0**; failed: **1,277**
+- Countries the failures came from: **42**
+
+| Country | Failed logins |
+|---|---:|
+| China | 220 |
+| Canada | 168 |
+| Germany | 159 |
+| United Kingdom | 96 |
+| Taiwan | 63 |
+| Australia | 56 |
+| Hong Kong S.A.R. | 55 |
+| South Korea | 51 |
+| Netherlands | 42 |
+| Italy | 40 |
+| India | 39 |
+| Japan | 32 |
+| Belgium | 31 |
+| Colombia | 21 |
+| Switzerland | 20 |
+| Israel | 18 |
+| Mexico | 17 |
+| Spain | 16 |
+| Thailand | 13 |
+| Turkey | 13 |
+| Sweden | 10 |
+| France | 9 |
+| New Zealand | 9 |
+| Austria | 8 |
+| Finland | 6 |
+| Russia | 6 |
+| Brazil | 5 |
+| Greece | 5 |
+| Kenya | 5 |
+| Malaysia | 5 |
+| Norway | 5 |
+| Trinidad and Tobago | 5 |
+| Bahamas | 4 |
+| Costa Rica | 4 |
+| Czechia | 4 |
+| Guatemala | 4 |
+| Ireland | 4 |
+| Uruguay | 4 |
+| Chile | 2 |
+| Denmark | 1 |
+| Philippines | 1 |
+| Vietnam | 1 |
