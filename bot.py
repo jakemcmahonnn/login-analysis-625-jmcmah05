@@ -18,10 +18,17 @@ DAYS_OF_WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturda
 
 
 def load_data():
-    """Read the login log (straight from the .gz) and the employee list."""
-    logins = pd.read_csv(DATA_DIR / "login_log.csv.gz", dtype=str, keep_default_na=False)
-    employees = pd.read_csv(DATA_DIR / "employee_data.csv", dtype=str, keep_default_na=False)
+    """Read the login log (straight from the .gz) and the employee list.
+
+    Only truly blank cells become null; text like "NA" stays as text.
+    Nulls are never treated as 0: a blank EndDate stays null (NaT).
+    """
+    read = dict(dtype=str, keep_default_na=False, na_values=[""])
+    logins = pd.read_csv(DATA_DIR / "login_log.csv.gz", **read)
+    employees = pd.read_csv(DATA_DIR / "employee_data.csv", **read)
     logins["Date"] = pd.to_datetime(logins["Date"], format="%Y-%m-%d")
+    for col in ["StartDate", "EndDate"]:
+        employees[col] = pd.to_datetime(employees[col], format="%m/%d/%Y")  # blank -> NaT
     return logins, employees
 
 
@@ -75,6 +82,42 @@ def avg_attempts_per_employee_active_day(logins, employees):
     return round(len(emp_logins) / active_days, 2), len(emp_logins), active_days
 
 
+# ---- Employee login counts --------------------------------------------------
+def employee_login_counts(logins, employees):
+    """One row per employee with successful/failed login totals.
+
+    Left join from the employee list, so employees with no logins are kept
+    (their counts are 0 because no log rows matched) and non-employee
+    usernames such as 'Admin' are left out.
+    """
+    counts = pd.crosstab(logins["UserName"], logins["LoginSuccess"])
+    table = employees.merge(counts, left_on="UserName", right_index=True, how="left")
+    table["EmployeeName"] = table["FirstName"] + " " + table["LastName"]
+    table["SuccessfulLogins"] = table["Success"].fillna(0).astype(int)
+    table["FailedLogins"] = table["Failure"].fillna(0).astype(int)
+    table = table.sort_values(["SuccessfulLogins", "UserName"], ascending=[False, True])
+    return table[["UserName", "EmployeeName", "SuccessfulLogins", "FailedLogins"]]
+
+
+# ---- Failure rate by username -----------------------------------------------
+def username_failure_rates(logins, employees):
+    """Failure rate (failed / total attempts) for every username in the log.
+
+    Includes usernames that don't match any employee. Every username here has
+    at least one attempt, so there is no division by zero.
+    """
+    table = (
+        logins.assign(Failed=logins["LoginSuccess"] == "Failure")
+        .groupby("UserName")
+        .agg(TotalAttempts=("Failed", "size"), FailedLogins=("Failed", "sum"))
+        .reset_index()
+    )
+    table["IsEmployee"] = table["UserName"].isin(employees["UserName"])
+    table["FailureRatePct"] = (table["FailedLogins"] / table["TotalAttempts"] * 100).round(2)
+    table = table.sort_values(["FailureRatePct", "UserName"], ascending=[False, True])
+    return table[["UserName", "IsEmployee", "TotalAttempts", "FailedLogins", "FailureRatePct"]]
+
+
 # ---- Output -----------------------------------------------------------------
 def write_facts(lines):
     FACTS_PATH.write_text("\n".join(lines) + "\n")
@@ -88,6 +131,15 @@ def main():
     by_day = attempts_by_day_of_week(logins)
     chart = chart_attempts_by_day_of_week(by_day)
     avg_per_day, emp_attempts, active_days = avg_attempts_per_employee_active_day(logins, employees)
+
+    emp_counts = employee_login_counts(logins, employees)
+    emp_counts_path = ROOT / "employee_logins.csv"
+    emp_counts.to_csv(emp_counts_path, index=False)
+
+    fail_rates = username_failure_rates(logins, employees)
+    fail_rates_path = ROOT / "username_failure_rates.csv"
+    fail_rates.to_csv(fail_rates_path, index=False)
+    top15 = fail_rates.head(15)
 
     lines = [
         "# FACTS",
@@ -117,6 +169,25 @@ def main():
         f"**{avg_per_day:.2f}** attempts per employee per active day "
         f"({emp_attempts:,} employee attempts / {active_days:,} employee-active days; "
         "non-employee usernames such as `Admin` excluded).",
+        "",
+        "## Employee login counts",
+        "",
+        f"[`{emp_counts_path.name}`]({emp_counts_path.name}) has **{len(emp_counts):,} rows**, "
+        "one per employee (employees with no logins show 0; non-employee usernames excluded), "
+        "sorted by SuccessfulLogins descending.",
+        "",
+        "## Failure rate by username (top 15)",
+        "",
+        f"Failure rate = failed ÷ total attempts, for all {len(fail_rates):,} usernames in the log "
+        f"(employees or not). Full ranking: [`{fail_rates_path.name}`]({fail_rates_path.name}).",
+        "",
+        "| # | UserName | Employee? | Total attempts | Failed | Failure rate |",
+        "|---:|---|---|---:|---:|---:|",
+        *[
+            f"| {i} | {r.UserName} | {'Yes' if r.IsEmployee else 'No'} | {r.TotalAttempts:,} "
+            f"| {r.FailedLogins:,} | {r.FailureRatePct:.2f}% |"
+            for i, r in enumerate(top15.itertuples(), start=1)
+        ],
     ]
     write_facts(lines)
     print(f"Wrote {FACTS_PATH.name} and {chart}")
