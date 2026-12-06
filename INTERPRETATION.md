@@ -14,29 +14,29 @@ Does the chart make anything easier to see than the numbers alone?
 
 ## Part 3 — The failure-rate list
 
-[What did you notice at the very top of the username failure-rate ranking, and why is it suspicious?]
+What did you notice at the very top of the username failure-rate ranking, and why is it suspicious?
+- After analyzing the username failure-rate ranking, the top 2 usernames stood out to me: Admin and Ejeanneau51. Admin has total login attempts of 1,277, and each one of them is a failed attempt. The 100% failure rate makes it appearas if someone is trying to break in. Either it's a shared or generic account nobody owns, which is a control problem on its own, or it doesn't exist and attackers are guessing a common username. Regardless, it looks like nobody legitimate is using it. Upon further digging, login attempts used 330 different IP addresses, and were from 42 different countries, none being in the US. This adds to the legitimacy concern. As for EJeanneau51, the account had an abnormally large number of login attempts, and upon further analysis, 8,444 out of 8,630 failed attempts are from North Korea, all on July 4, and all from 100 different IP addresses. This shows that it was a targeted attack on a single day.
 
-**Post-termination logins:** [A sentence or two describing what you found.]
+**Post-termination logins:** 5 former employees make 4,595 login attempts at least one day after their termination dates, and 3,413 attempts were successful. The outlier and extreme result is KMathwen54, who was terminated in September 2013, and logged in successfully 2,289 times between May and November 2022.
 
-**Inactive accounts (30+ days, not terminated):** [A sentence or two describing what you found.]
+**Inactive accounts (30+ days, not terminated):** Two current employees hadn't logged in for 30 or more days as of December 1, 2022. AFilon70, last logged in 107 days prior, and EJeanneau51 last logged in 45 days prior.
 
-**Non-employee logins:** [A sentence or two describing what you found.]
+**Non-employee logins:** 1277 login attempts used a username not in the employee file, all of which were from the Admin account. All 1,277 attempts failed, and they came from 42 countries, none of them the United States, led by China with 220 attempts, Canada with 168 attempts, and Germany with 159 attempts.
 
 ## Part 4 — Who deleted the records
 
 Your candidate and one-sentence reasoning:
 
-[Your answer and reasoning.]
+DSketch54 is the most likely candidate, because the 439 missing records fall only on days when DSketch54 has no logins, start each day at DSketch54's usual start time, and roughly match their normal volume, which suggests their own records were erased.
 
 The agent's take:
-- Agent's answer: [paste it]
-- Do you agree? [yes/no, and why or why not]
+- Agent's answer: The 439 gaps in LogEntry, which should rise by exactly 1 per attempt, fall only on days when DSketch54 has no recorded logins, begin at DSketch54's usual start time, and roughly match their normal daily volume, a pattern that points to one user's activity being removed rather than random loss or a system fault. This evidence is circumstantial and shows whose records are missing, not who deleted them, so DSketch54 is the most likely affected account and a priority for follow-up, not a confirmed actor.
+- Do you agree? I agree. The evidence provided by Claude's analysis, specifically the dates and time of day, is strong to say that DSketch54 is responsible for deleting their own data.
 
 ## Part 5 — Holidays
 
 Your baseline/expectation and what the bot found:
-
-[What did you expect, and what did the bot compute?]
+- I expected there to be minimal logins on these days since they are federally recognized and companies will be closed for the day. Individuals may log in if required to stay on top of work, even if its just briefly in the morning before any activities begin. The bot found that Memorial Day, Labor Day and Thanksgiving matched my expectation. Each had about 2% of a normal day's logins, all from the US. However, logins were spread across the day rather than only in the morning. As for July 4, 8,444 of its 8,533 attempts came from North Korea between 4 and 7 am, all against EJeanneau51, aall failed. Without it, July 4 had 89 logins, about 1% of normal and in line with the other holidays.
 
 The agent's take:
 - Agent's answer: [paste it]
