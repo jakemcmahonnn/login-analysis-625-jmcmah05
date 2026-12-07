@@ -2,8 +2,6 @@
 
 **Course/NetID:** ACC 625, jmcmah05
 
-This file is entirely yours — `bot.py` never reads or writes it. `FACTS.md`, the CSVs, and the charts are the computed half of this lab; this file is the judgment half. Replace every bracketed placeholder below with your actual answer. A few sentences per item is normally enough.
-
 ## Part 2 — Logins by day of week
 
 Does the day-of-week pattern make sense? 
