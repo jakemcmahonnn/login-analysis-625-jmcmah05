@@ -21,17 +21,19 @@ What did you notice at the very top of the username failure-rate ranking, and wh
 
 **Inactive accounts (30+ days, not terminated):** Two current employees hadn't logged in for 30 or more days as of December 1, 2022. AFilon70, last logged in 107 days prior, and EJeanneau51 last logged in 45 days prior.
 
-**Non-employee logins:** 1277 login attempts used a username not in the employee file, all of which were from the Admin account. All 1,277 attempts failed, and they came from 42 countries, none of them the United States, led by China with 220 attempts, Canada with 168 attempts, and Germany with 159 attempts.
+**Non-employee logins:** 1,277 login attempts used a username not in the employee file, all of which were from the Admin account. All 1,277 attempts failed, and they came from 42 countries, none of them the United States, led by China with 220 attempts, Canada with 168 attempts, and Germany with 159 attempts.
 
 ## Part 4 — Who deleted the records
 
 Your candidate and one-sentence reasoning:
 
-DSketch54 is the most likely candidate, because the 439 missing records fall only on days when DSketch54 has no logins, start each day at DSketch54's usual start time, and roughly match their normal volume, which suggests their own records were erased.
+- DSketch54 is the most likely candidate, because the 439 missing records fall only on days when DSketch54 has no logins, start each day at DSketch54's usual start time, and roughly match their normal volume, which suggests their own records were erased.
 
 The agent's take:
 - Agent's answer: The 439 gaps in LogEntry, which should rise by exactly 1 per attempt, fall only on days when DSketch54 has no recorded logins, begin at DSketch54's usual start time, and roughly match their normal daily volume, a pattern that points to one user's activity being removed rather than random loss or a system fault. This evidence is circumstantial and shows whose records are missing, not who deleted them, so DSketch54 is the most likely affected account and a priority for follow-up, not a confirmed actor.
-- Do you agree? I agree. The evidence provided by Claude's analysis, specifically the dates and time of day, is strong to say that DSketch54 is responsible for deleting their own data.
+
+Do you agree? 
+- I agree. The evidence provided by Claude's analysis, specifically the dates and time of day, is strong to say that DSketch54 is responsible for deleting their own data.
 
 ## Part 5 — Holidays
 
@@ -60,13 +62,15 @@ The agent's take:
     The baselines aren't equally strong. Thanksgiving uses only 4 baseline days against 8 for the others, and baseline averages (about 8,000 to 8,450) include any non-US noise that was present on normal days.
     Non-US attempts are 0 on three holidays, but I don't know whether they appear on normal days. If they don't, the July 4 spike is anomalous on its own, not just on the holiday. Comparing non-US attempts across all days would confirm this.
     A small chance remains that this is a data or timestamp artifact, such as a time-zone or ingestion issue. The country and IP spread would help rule that out.
-- Do you agree? I agree. Across all of the holidays, the number of logins and their percentage compared to baseline are nearly identical, except for Independence Day, which is the outlier. I also agree with the suggested follow-up investigations, as it would help pinpoint the non-US attempts cause and inform fixes to prevent similar attacks in the future.
+
+Do you agree? 
+- I agree. Across all of the holidays, the number of logins and their percentage compared to baseline are nearly identical, except for Independence Day, which is the outlier. I also agree with the suggested follow-up investigations, as it would help pinpoint the non-US attempts cause and inform fixes to prevent similar attacks in the future.
 
 ## Part 6 — Travel distance
 
 Your threshold and what the bot flagged:
 
-The rule Claude and I settled on was the Haversine formula, the standard way to measure the shortest distance between two latitude/longitude points over the Earth's surface. From distance and elapsed time, each pair gets an implied travel speed = miles ÷ hours between the two logins. A pair is flagged if the speed is over 65m,ph and two locations are more than 100 miles apart. This threshold was set since 65mph is roughly the fastest a person could travel by car on average. Anything over this would likely would have had to flown between locations. The 100-mile minimim keeps out small jumps caused by imprecise IP locations. This rule and threshold flagged 46 pairs, all by the same user: MPiddlesden66. Each flagged pair is about 1,780 miles between logins, specifically Illoinois to California overnight, based on time stamps. As an example, one login took place in Illinois one night at 11:46 pm, and the next was in California at 7:53 am. While traveling for work isn't uncommon, commuting between these 2 states dozens of times in 7 months is worth being investigated. It suggests that the account may be being used by two different people in different states.
+- The rule Claude and I settled on was the Haversine formula, the standard way to measure the shortest distance between two latitude/longitude points over the Earth's surface. From distance and elapsed time, each pair gets an implied travel speed = miles ÷ hours between the two logins. A pair is flagged if the speed is over 65m,ph and two locations are more than 100 miles apart. This threshold was set since 65mph is roughly the fastest a person could travel by car on average. Anything over this would likely would have had to flown between locations. The 100-mile minimim keeps out small jumps caused by imprecise IP locations. This rule and threshold flagged 46 pairs, all by the same user: MPiddlesden66. Each flagged pair is about 1,780 miles between logins, specifically Illoinois to California overnight, based on time stamps. As an example, one login took place in Illinois one night at 11:46 pm, and the next was in California at 7:53 am. While traveling for work isn't uncommon, commuting between these 2 states dozens of times in 7 months is worth being investigated. It suggests that the account may be being used by two different people in different states.
 
 The agent's take:
 - Agent's answer:All 46 flagged pairs belong to one user, MPiddlesden66, so this is one persistent pattern, not 46 separate alerts.
@@ -102,8 +106,10 @@ The agent's take:
     Implied MPH: It assumes continuous travel across overnight gaps, so it isn't comparable across 8-hour and 24-hour gaps. No pair reaches 500 mph, so no single pair is physically impossible. The case rests on repetition.
     Scope: I only see flagged pairs. I don't know your threshold, and I can't tell whether other users were checked or the pair-building logic was sound.
     Time zone: I can't tell what time zone Time is in. If it's server time, a constant 07:50 login from both Pacific and Central sites looks more like a schedule or script than a person's routine, which is worth confirming.
-- Do you agree?: I agree with the analysis flagging that these pairs are worth questioning because of the distance, frequency, and timing of logins, yet people do travel for work a lot. The first one it flagged definitley needs to be investigated. Its very questionable that someone was able to travel that distance in that short of a time frame. However, the second and third one it flagged makes this tough. The second one provides timing details that show that its fesiable that an inbdiviual could travel between these two states in the stated time frame. Additionally, the Thanksgiving one points out that its likley this person travels for work since they logged on in the same locations as before, even though they likely traveled home for the holiday. This could point out that they may live and travel from one of these locations. Overall, I still believe that the pairs are worth investigating due to the unlikely nature of this being a consistent travel schedule.
+
+Do you agree? 
+- I agree with the analysis flagging that these pairs are worth questioning because of the distance, frequency, and timing of logins, yet people do travel for work a lot. The first one it flagged definitley needs to be investigated. Its very questionable that someone was able to travel that distance in that short of a time frame. However, the second and third one it flagged makes this tough. The second one provides timing details that show that its fesiable that an inbdiviual could travel between these two states in the stated time frame. Additionally, the Thanksgiving one points out that its likley this person travels for work since they logged on in the same locations as before, even though they likely traveled home for the holiday. This could point out that they may live and travel from one of these locations. Overall, I still believe that the pairs are worth investigating due to the unlikely nature of this being a consistent travel schedule.
 
 ## Part 7 — What we found on our own
 
-[What did you look for? What (if anything) did you find? Do you think it's worth escalating? What's one additional check that would help you decide?]
+In the analysis, Claude and I looked for red flags with unusual login timing, unusual login times, location concerns, and volume of login attempts. Though some came back concerning, night logins, busy days, shared IPs's and failure attempts all had reasonable explanations. The one that did not have a reasonable explanation was the unusual login timing. I found 477 cases where the same person had two login attempts within the same second. This is odd because an individual likely needs a few seconds between login attempts to delete the entry, retype the password, and attempt another login. Even a copy and paste would likley be longer than a second. Of the 477 cases, 325 were exact copies, from the same person, in the same second, in the same location, and proivded the same result. As for the rest, 77 cases showed one failed attempt and then a successful attempt within a second. It points towards the individual using a program to login, or the system recorded something wrong. I believe its worth investigating, but it does not look dangerous. Upon further analysis, Claude reported that it was less than 0.1% of all logins spread evenly over 140 users every month. It does look suspicious, but it could be due to a system glitch or some sort of double-clicking mistake rather than attack, such as the one on July 4 that was discussed earlier. If I was looking into this further, I would like to know whether the system mistakenly records double clicks for login attempts, and whether any accounts have automatic login features.
