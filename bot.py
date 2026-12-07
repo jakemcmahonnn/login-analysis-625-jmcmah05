@@ -431,6 +431,76 @@ def chart_distance_vs_time(pairs, flagged):
     return path.relative_to(ROOT).as_posix()
 
 
+# ---- Part 7: same-second login records ----------------------------------------
+RECORD_FIELDS = ["UserName", "Date", "LoginTime", "LoginSuccess", "IPAddress",
+                 "Latitude", "Longitude", "State", "Country"]
+GAP_CHART_MAX_SECONDS = 15
+
+
+def same_second_logins(logins):
+    """Seconds between each U.S. attempt and the same user's previous U.S. attempt.
+
+    U.S. only, so the two known foreign attacks (Admin, EJeanneau51 from North
+    Korea) don't swamp the timing. A gap of 0 seconds means two records for one
+    user in the same second. Each such pair is classed as an exact duplicate
+    (every field identical) or by how the outcome changed.
+    Returns (all gaps in seconds, the same-second pairs).
+    """
+    us = logins[logins["Country"] == "United States"].copy()
+    us["Timestamp"] = us["Date"] + pd.to_timedelta(us["LoginTime"])
+    us["LogEntryNum"] = us["LogEntry"].astype(int)
+    us = us.sort_values(["UserName", "Timestamp", "LogEntryNum"])
+    keyed = us.assign(DateText=us["Date"].dt.strftime("%Y-%m-%d"))
+    fields = ["DateText" if f == "Date" else f for f in RECORD_FIELDS]
+    prev = keyed.groupby("UserName")[fields + ["LogEntryNum", "Timestamp"]].shift(1)
+    us["GapSeconds"] = (us["Timestamp"] - prev["Timestamp"]).dt.total_seconds()
+    us["PrevLogEntry"] = prev["LogEntryNum"]
+    us["PrevLoginSuccess"] = prev["LoginSuccess"]
+    us["ExactDuplicate"] = (keyed[fields] == prev[fields]).all(axis=1)
+
+    same = us[us["GapSeconds"] == 0].copy()
+    same["Pattern"] = np.select(
+        [same["ExactDuplicate"],
+         (same["PrevLoginSuccess"] == "Failure") & (same["LoginSuccess"] == "Success"),
+         (same["PrevLoginSuccess"] == "Success") & (same["LoginSuccess"] == "Failure")],
+        ["Exact duplicate", "Failure then success", "Success then failure"],
+        default="Same outcome, other field differs",
+    )
+    same["AdjacentLogEntry"] = same["LogEntryNum"] - same["PrevLogEntry"] == 1
+    return us["GapSeconds"].dropna(), same
+
+
+def chart_seconds_between_attempts(gaps, same):
+    """Bars of how many seconds pass between a user's consecutive U.S. attempts (0-15 s)."""
+    CHART_DIR.mkdir(exist_ok=True)
+    path = CHART_DIR / "seconds_between_attempts.png"
+    seconds = list(range(GAP_CHART_MAX_SECONDS + 1))
+    counts = gaps.value_counts().reindex(seconds, fill_value=0)
+    n_dup = int((same["Pattern"] == "Exact duplicate").sum())
+    n_other = len(same) - n_dup
+
+    fig, ax = plt.subplots(figsize=(9, 5))
+    ax.bar(seconds[1:], counts.values[1:], color="#b0b0b0", width=0.75, label="Attempts 1+ seconds apart")
+    ax.bar(0, n_dup, color=NON_EMPLOYEE_COLOR, width=0.75, label="Same second: exact duplicate record")
+    ax.bar(0, n_other, bottom=n_dup, color=EMPLOYEE_COLOR, width=0.75,
+           label="Same second: different outcome or detail")
+    for s, n in zip(seconds, counts.values):
+        ax.text(s, n + 120, f"{n:,}", ha="center", fontsize=7.5, color=TEXT_COLOR, va="bottom")
+    ax.set_xticks(seconds)
+    ax.set_xlabel("Seconds since the same user's previous attempt", color=MUTED_COLOR)
+    ax.set_ylabel("Login attempts", color=MUTED_COLOR)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.set_ylim(0, counts.max() * 1.5)  # headroom so the legend sits above the bars
+    ax.set_title("How quickly users retry: seconds between consecutive U.S. login attempts",
+                 loc="left", fontsize=12)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(frameon=False, fontsize=9, loc="upper left")
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path.relative_to(ROOT).as_posix()
+
+
 def fmt_date(d):
     return d.strftime("%Y-%m-%d")
 
@@ -493,6 +563,12 @@ def main():
     dist_chart = chart_distance_vs_time(pairs, dist_flags)
     fastest_unflagged = pairs.loc[
         (pairs["Miles"] > MIN_FLAG_MILES) & ~pairs.index.isin(dist_flags.index), "MPH"].max()
+
+    gaps, same_sec = same_second_logins(logins)
+    gap_chart = chart_seconds_between_attempts(gaps, same_sec)
+    gap_counts = gaps.value_counts()
+    pattern_counts = same_sec["Pattern"].value_counts()
+    same_sec_by_month = same_sec["Date"].dt.strftime("%Y-%m").value_counts().sort_index()
 
     top15_chart = chart_failure_rate_top15(fail_rates)
     volume_chart = chart_failure_rate_vs_volume(fail_rates)
@@ -642,6 +718,35 @@ def main():
         f"- Full list: [`{dist_flags_path.name}`]({dist_flags_path.name})",
         "",
         f"![Distance vs. time between consecutive U.S. logins]({dist_chart})",
+        "",
+        "## Part 7: Same-second login records",
+        "",
+        "Seconds between each U.S. login attempt and the same user's previous U.S. attempt "
+        "(U.S. only, so the two foreign attacks don't distort the timing). A person needs a few "
+        "seconds to retype a password; two records for the same user in the same second are "
+        "either a double-submit, an automated login, or the system recording one event twice.",
+        "",
+        f"- Consecutive U.S. attempt pairs checked: **{len(gaps):,}**",
+        f"- Pairs in the same second (0 seconds apart): **{len(same_sec):,}** "
+        f"({len(same_sec) / len(logins) * 100:.3f}% of all records), "
+        f"from **{same_sec['UserName'].nunique():,}** users",
+        f"- Same-second pairs that sit next to each other in LogEntry order: "
+        f"**{int(same_sec['AdjacentLogEntry'].sum()):,}** of {len(same_sec):,}",
+        "",
+        "| Same-second pattern | Pairs |",
+        "|---|---:|",
+        *[f"| {p} | {n:,} |" for p, n in pattern_counts.items()],
+        "",
+        "Typical retry timing, for comparison:",
+        "",
+        "| Seconds apart | " + " | ".join(str(s) for s in range(0, 11)) + " |",
+        "|---|" + "---:|" * 11,
+        "| Attempts | " + " | ".join(f"{int(gap_counts.get(s, 0)):,}" for s in range(0, 11)) + " |",
+        "",
+        "Same-second pairs by month: "
+        + ", ".join(f"{m}: {n:,}" for m, n in same_sec_by_month.items()),
+        "",
+        f"![Seconds between consecutive U.S. login attempts]({gap_chart})",
     ]
     write_facts(lines)
     print(f"Wrote {FACTS_PATH.name} and {chart}")

@@ -175,3 +175,27 @@ Each U.S. login is compared with the same user's previous U.S. login (ordered by
 - Full list: [`distance_flags.csv`](distance_flags.csv)
 
 ![Distance vs. time between consecutive U.S. logins](charts/distance_vs_time.png)
+
+## Part 7: Same-second login records
+
+Seconds between each U.S. login attempt and the same user's previous U.S. attempt (U.S. only, so the two foreign attacks don't distort the timing). A person needs a few seconds to retype a password; two records for the same user in the same second are either a double-submit, an automated login, or the system recording one event twice.
+
+- Consecutive U.S. attempt pairs checked: **1,281,988**
+- Pairs in the same second (0 seconds apart): **477** (0.037% of all records), from **140** users
+- Same-second pairs that sit next to each other in LogEntry order: **477** of 477
+
+| Same-second pattern | Pairs |
+|---|---:|
+| Exact duplicate | 325 |
+| Failure then success | 77 |
+| Success then failure | 75 |
+
+Typical retry timing, for comparison:
+
+| Seconds apart | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Attempts | 477 | 982 | 953 | 947 | 8,330 | 8,208 | 8,110 | 8,329 | 8,135 | 8,104 | 8,245 |
+
+Same-second pairs by month: 2022-05: 68, 2022-06: 81, 2022-07: 57, 2022-08: 70, 2022-09: 73, 2022-10: 64, 2022-11: 64
+
+![Seconds between consecutive U.S. login attempts](charts/seconds_between_attempts.png)
